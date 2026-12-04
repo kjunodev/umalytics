@@ -46,7 +46,7 @@ Requests start at least 350 ms apart, with at most three in flight. If the API a
 
 The Windows desktop app has no backend, no analytics and no automatic upload either. It differs from the extension in these ways:
 
-- **How it sees your room:** it does not read drafter.uma.guide pages. When you turn on local sharing in Uma Drafter, the site sends your room's events to the app over a connection on your own PC (127.0.0.1). The app accepts that connection only from drafter.uma.guide, and nothing on it leaves your computer.
+- **How it sees your room:** it does not read drafter.uma.guide pages. When you turn on **Share with apps on this computer** in Uma Drafter, the site sends your room's events to the app over a connection on your own PC (127.0.0.1). The site also sends the pages you open and copies of the data it loads; the app discards those and keeps only room events. The app accepts that connection only from drafter.uma.guide, and nothing on it leaves your computer.
 - **What it requests:** the same Uma Drafter API requests as the extension, under the same rate limits, plus a check of the app's update file on GitHub (`releases/download/desktop-updater/latest.json`). Updates are verified with the app's signing key before they install.
 - **What it stores:** local files in the app's data folder (`%APPDATA%\guide.umalytics.desktop`): recent player results (`profiles.json`), preferences and window size (`shell.json`), stamina builds and presets (`stamina.json`) and recent matches (`history.json`). Delete that folder to remove them.
 - **Stamina checks** run on your PC with the bundled race engine and data.
