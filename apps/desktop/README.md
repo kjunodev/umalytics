@@ -106,9 +106,9 @@ grade is selected, preferring G1; the instance, time and month are shown in run
 details. Ground, weather and season are selectable independently.
 
 Average lobby is the default: your runner plus eight skill-free opponents at
-1600/1200/1200/600/1200, A aptitudes and Great mood (2 Front, 3 Pace, 2 Late,
-1 End). Pacemaker is selectable as a real two-runner field, with a Front Runner
-at 1605/1200/1194/664/1200. Position and order skill conditions see the actual
+1500/1200/1200/800/1200 (typical Grandmasters builds), A aptitudes and Great
+mood (2 Front, 3 Pace, 2 Late, 1 End). Pacemaker is selectable as a real
+two-runner field, with a Front Runner at the same stats. Position and order skill conditions see the actual
 field size. Opponent builds stay fixed throughout the stamina search.
 Mirror uses eight opponents with the submitted runner's five raw stats,
 A aptitudes, Great mood, no skills and the same 2/3/2/1 strategy distribution.

@@ -8,7 +8,7 @@ export const defaultKits = bundled;
 export interface BuildPreset { id: string; name: string; build: StaminaEditorBuild }
 export interface PresetMemory { builds: BuildPreset[]; kits: Partial<Record<Role, number[]>>; defaults: StaminaBuild }
 export const ballparkDefaults: StaminaBuild = { ...structuredClone(defaultStaminaInput.build),
-  stats: { speed: 1600, stamina: defaultStamina, pow: 1200, guts: 600, wiz: 1200 } };
+  stats: { speed: 1500, stamina: defaultStamina, pow: 1200, guts: 800, wiz: 1200 } };
 const object = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function restorePresets(value: unknown, catalog: Catalog): PresetMemory {
   const raw = object(value), kits = object(raw.kits);
