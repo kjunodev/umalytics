@@ -479,7 +479,7 @@ fn fields_match_requested_stats_and_skill_ownership() {
     let h = &p.horses[1];
     assert_eq!(
         (h.speed, h.stamina, h.pow, h.guts, h.wiz, h.running_style),
-        (1605, 1200, 1194, 664, 1200, 1)
+        (1500, 1200, 1200, 800, 1200, 1)
     );
     assert_eq!(
         race::init(&p, &engine().unwrap().data).info.num_race_horses,
@@ -498,7 +498,7 @@ fn fields_match_requested_stats_and_skill_ownership() {
     for h in &lobby.horses[1..] {
         assert_eq!(
             (h.speed, h.stamina, h.pow, h.guts, h.wiz),
-            (1600, 1200, 1200, 600, 1200)
+            (1500, 1200, 1200, 800, 1200)
         );
         assert!(h.skills.is_empty());
         assert_eq!(h.proper_distance, [7; 4]);

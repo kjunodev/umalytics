@@ -82,7 +82,7 @@ test('ballpark uses each kit, keeps stamina and clears user uniques; Runaway is 
   current.stats.stamina = 1190; current.skills = [{ id: 1, level: 6 }];
   presets.roles.forEach((role, i) => {
     const b = presets.ballparkBuild(role, memory, current);
-    assert.deepEqual(plain(b.stats), { speed: 1600, stamina: 1190, pow: 1200, guts: 600, wiz: 1200 });
+    assert.deepEqual(plain(b.stats), { speed: 1500, stamina: 1190, pow: 1200, guts: 800, wiz: 1200 });
     assert.equal(types.strategy(b), i + 1); assert.equal(b.motivation, 5);
     assert(b.skills.every(s => s.id !== 1));
     assert.deepEqual(plain(b.skills.map(s => s.id)), [...bundled[role], ...(role === 'runaway' ? [202051] : [])]);

@@ -688,7 +688,6 @@ fn race_input(input: &Input, course: &Course) -> RaceInput {
     };
     let mut horses = vec![build];
     for (i, style) in opponents.iter().enumerate() {
-        let pacer = input.field == Field::Pacemaker;
         let stats = match input.field {
             Field::Mirror => b.stats.clone(),
             Field::WeakLobby => Stats {
@@ -698,11 +697,12 @@ fn race_input(input: &Input, course: &Course) -> RaceInput {
                 guts: 500,
                 wiz: 900,
             },
+            // Typical Grandmasters builds: Speed at its 1500 cap, Guts around 800.
             _ => Stats {
-                speed: if pacer { 1605 } else { 1600 },
+                speed: 1500,
                 stamina: 1200,
-                pow: if pacer { 1194 } else { 1200 },
-                guts: if pacer { 664 } else { 600 },
+                pow: 1200,
+                guts: 800,
                 wiz: 1200,
             },
         };
