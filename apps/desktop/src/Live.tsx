@@ -46,7 +46,7 @@ export function Lobby({ roster, profiles, loading, compact, scope, emptyStatus, 
   useEffect(() => setSelected(undefined), [roster?.matchCode]);
   const teams = getTeamGroups(roster);
   const context = getSelectedPlayerContext(teams, selected);
-  if (!roster?.players.length) return <section className="empty-state"><h2>Waiting for your room</h2><p>Open a room on Uma Drafter with local sharing turned on.</p><p role="status">{emptyStatus}</p><div className="feed-steps"><span>1 · Open Uma Drafter</span><span>2 · Enable local sharing</span><span>3 · Join a room</span></div></section>;
+  if (!roster?.players.length) return <section className="empty-state"><h2>Waiting for your room</h2><p>In Uma Drafter, turn on <strong>Share with apps on this computer</strong> (Settings › Third-party apps), then join a room.</p><p role="status">{emptyStatus}</p><div className="feed-steps"><span>1 · Open Uma Drafter</span><span>2 · Turn on Share with apps</span><span>3 · Join a room</span></div></section>;
   return <>{compact && <div className="compact-caption"><span>{scope === 'currentSeason' ? 'Season' : 'All-time'} stats</span><span className="label">Rank · W–L · PPG</span></div>}
     <div className={`arena-lobby ${compact ? 'compact-lobby' : ''}`} aria-label="Live lobby teams">{teams.map((team, index) => <section className={`team team-${index + 1}`} key={team.id}>
       <div className="team-heading"><i/><h2>{team.name ?? `Team ${index + 1}`}</h2><span className="team-count">{team.players.length}/5 players</span><div className="rule"/><span className="num">Avg rating <b>{formatNumber(getTeamAverageRating(team, profiles))}</b></span></div>

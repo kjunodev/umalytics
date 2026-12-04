@@ -33,7 +33,10 @@ The listener starts after frontend event subscriptions
 are ready. An unexpected disconnect clears active room state; the desktop
 retains the last roster, profiles and draft for a dimmed reconnect view.
 
-Only v1 text envelopes are forwarded. Frames and assembled messages have a
+Only v1 room-event and `left` envelopes are forwarded. Uma Drafter's other
+v1 types (`hello`, `page`, `http`, `socket`, `skipped`) are dropped without
+counting as rejections. A connection replaced by a newer one is closed with
+code 4000, which tells Uma Drafter to stop reconnecting that tab. Frames and assembled messages have a
 2 MiB limit enforced by tokio-tungstenite. Size and protocol errors close the
 connection; the next client can reconnect. Bad JSON, unsupported envelopes and
 binary data messages increment a counts-only diagnostic. Ping/pong control

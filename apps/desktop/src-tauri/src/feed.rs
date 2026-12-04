@@ -11,7 +11,10 @@ use tokio::{
     time::timeout,
 };
 use tokio_tungstenite::{
-    tungstenite::{Error, Message},
+    tungstenite::{
+        protocol::{frame::coding::CloseCode, CloseFrame},
+        Error, Message,
+    },
     WebSocketStream,
 };
 
@@ -65,6 +68,29 @@ pub fn validate(bytes: &[u8]) -> Option<Envelope> {
         _ => None,
     }
 }
+
+#[derive(Deserialize)]
+struct Kind {
+    v: u8,
+    r#type: String,
+}
+
+/// Uma Drafter also sends a hello on connect, page changes, copies of its API
+/// responses, non-room socket messages and size-skip notices. The app uses only
+/// room events, so these are dropped without counting as rejections.
+fn ignorable(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<Kind>(bytes).is_ok_and(|kind| {
+        kind.v == 1
+            && matches!(
+                kind.r#type.as_str(),
+                "hello" | "page" | "http" | "socket" | "skipped"
+            )
+    })
+}
+
+/// Uma Drafter stops reconnecting a tab whose connection closes with 4000,
+/// so two browsers with sharing on do not keep taking the feed from each other.
+const REPLACED: u16 = 4000;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct FeedStatus {
@@ -174,12 +200,20 @@ where
     F: FnMut(FeedEvent) -> Fut,
     Fut: std::future::Future<Output = ()>,
 {
+    close(active, emit, None).await;
+}
+
+async fn close<F, Fut>(active: &mut Option<Socket>, emit: &mut F, frame: Option<CloseFrame>)
+where
+    F: FnMut(FeedEvent) -> Fut,
+    Fut: std::future::Future<Output = ()>,
+{
     if let Some(mut old) = active.take() {
         emit(FeedEvent::Left).await;
         emit(FeedEvent::Disconnected).await;
         // A stalled peer must not delay takeover indefinitely. Closing only
         // sends and flushes the close frame; we do not wait for its acknowledgement.
-        let _ = timeout(Duration::from_millis(250), old.close(None)).await;
+        let _ = timeout(Duration::from_millis(250), old.close(frame)).await;
     }
 }
 
@@ -197,7 +231,8 @@ where
             completed = handshakes.join_next(), if !handshakes.is_empty() => {
                 match completed {
                     Some(Ok(Ok(Ok(socket)))) => {
-                        disconnect(&mut active, &mut emit).await;
+                        let replaced = CloseFrame { code: CloseCode::from(REPLACED), reason: "replaced".into() };
+                        close(&mut active, &mut emit, Some(replaced)).await;
                         active = Some(socket);
                         emit(FeedEvent::Connected).await;
                     }
@@ -224,6 +259,7 @@ where
                 match incoming {
                     Some(Ok(Message::Text(text))) => match validate(text.as_bytes()) {
                         Some(message) => emit(FeedEvent::Message(message)).await,
+                        None if ignorable(text.as_bytes()) => {}
                         None => emit(FeedEvent::Rejected).await,
                     },
                     Some(Ok(Message::Close(_))) | None => disconnect(&mut active, &mut emit).await,
@@ -347,6 +383,52 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn drafter_extra_messages_are_ignorable() {
+        for bytes in [
+            br#"{"v":1,"type":"hello","site":"umadrafter"}"#.as_slice(),
+            br#"{"v":1,"type":"hello","site":"umadrafter","test":true}"#,
+            br#"{"v":1,"type":"page","path":"/play"}"#,
+            br#"{"v":1,"type":"http","region":"global","path":"/api/me","status":200,"body":{}}"#,
+            br#"{"v":1,"type":"socket","roomCode":"CAS7R1","name":"room:joined","payload":{}}"#,
+            br#"{"v":1,"type":"skipped","reason":"too_large"}"#,
+        ] {
+            assert!(validate(bytes).is_none());
+            assert!(ignorable(bytes));
+        }
+        for bytes in [
+            br#"{"v":2,"type":"hello"}"#.as_slice(),
+            br#"{"v":1,"type":"other"}"#,
+            br#"{"type":"hello"}"#,
+            b"not json",
+        ] {
+            assert!(!ignorable(bytes));
+        }
+    }
+
+    #[tokio::test]
+    async fn drafter_extra_messages_are_not_rejections() {
+        let mut server = Server::new().await;
+        let mut client = server.connect(wire::SITE_ORIGIN).await.unwrap();
+        assert!(matches!(server.event().await, FeedEvent::Connected));
+        client
+            .send(Message::text(
+                r#"{"v":1,"type":"hello","site":"umadrafter"}"#,
+            ))
+            .await
+            .unwrap();
+        client
+            .send(Message::text(r#"{"v":1,"type":"page","path":"/play"}"#))
+            .await
+            .unwrap();
+        client.send(Message::text(VALID)).await.unwrap();
+        // The next event is the room message: nothing was emitted for the extras.
+        assert!(matches!(
+            server.event().await,
+            FeedEvent::Message(Envelope::Event(_))
+        ));
+    }
+
     #[tokio::test]
     async fn ping_and_pong_do_not_increment_rejections() {
         let mut server = Server::new().await;
@@ -394,10 +476,10 @@ mod tests {
         let mut second = server.connect(wire::SITE_ORIGIN).await.unwrap();
         server.departed().await;
         assert!(matches!(server.event().await, FeedEvent::Connected));
-        assert!(matches!(
-            timeout(Duration::from_secs(3), first.next()).await.unwrap(),
-            Some(Ok(Message::Close(_)))
-        ));
+        match timeout(Duration::from_secs(3), first.next()).await.unwrap() {
+            Some(Ok(Message::Close(Some(frame)))) => assert_eq!(u16::from(frame.code), REPLACED),
+            other => panic!("Expected a replaced close frame, got {other:?}"),
+        }
         second
             .send(Message::text(VALID.replace("CAS7R1", "NEW123")))
             .await
