@@ -21,7 +21,7 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["h
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-uma_race_sim = { git = "https://github.com/skimuic/uma-race-simulator", rev = "f534bef5706b59b54c9c5571753ea43acf715ac3" }
+uma_race_sim = { git = "https://github.com/skimuic/uma-race-simulator", rev = "ded083e4c17584ab27731143e9003c2f58ca5db3" }
 tauri-plugin-opener = "2"
 
 [target.'cfg(windows)'.dependencies]

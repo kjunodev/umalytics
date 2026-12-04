@@ -4854,7 +4854,7 @@ dependencies = [
 [[package]]
 name = "uma_race_sim"
 version = "0.1.0"
-source = "git+https://github.com/skimuic/uma-race-simulator?rev=f534bef5706b59b54c9c5571753ea43acf715ac3#f534bef5706b59b54c9c5571753ea43acf715ac3"
+source = "git+https://github.com/skimuic/uma-race-simulator?rev=ded083e4c17584ab27731143e9003c2f58ca5db3#ded083e4c17584ab27731143e9003c2f58ca5db3"
 dependencies = [
  "base64 0.22.1",
  "flate2",
