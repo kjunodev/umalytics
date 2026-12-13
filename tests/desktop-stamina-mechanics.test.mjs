@@ -13,6 +13,16 @@ function module(path, imports = {}) {
   return exports;
 }
 const types = module('../apps/desktop/src/staminaTypes.ts');
+test('Runaway rival requires an explicit choice, Runaway and Spot Struggle', () => {
+  const input = structuredClone(types.defaultStaminaInput);
+  input.build = types.withStrategy(input.build, 5);
+  assert.equal(types.staminaEngineInput(input).runaway_rival, undefined);
+  input.runaway_rival = true;
+  assert.equal(types.staminaEngineInput(input).runaway_rival, true);
+  assert.equal(types.staminaEngineInput({ ...input, spot_struggle: false }).runaway_rival, undefined);
+  input.build = types.withStrategy(input.build, 1);
+  assert.equal(types.staminaEngineInput(input).runaway_rival, undefined);
+});
 const writes = [];
 const store = { get: async () => undefined, set: async (key, value) => writes.push([key, value]), save: async () => {} };
 const { restoreStaminaMemory, saveStaminaMemory } = module('../apps/desktop/src/staminaState.ts', {

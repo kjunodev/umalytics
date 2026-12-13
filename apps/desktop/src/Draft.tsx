@@ -54,19 +54,19 @@ export function Draft({ draft, pickOrder, loading = false, headerChips = true }:
   return <section className="arena-draft draft-scene" aria-label="Live draft view">
     <div className={`turn-banner ${complete ? 'done' : current === 'team1' ? 'team-1' : 'team-2'}`} role="status"><i/><b>{pickPhase && current ? `${draft.teams[current].name ?? current} is picking` : phaseLabel(draft.phase)}</b><span>{pickPhase ? `Uma pick ${picked + 1} of ${count}` : complete ? 'All picks locked in · ready to race' : 'Uma slots open · waiting for race picks'}</span>{headerChips && <>{draft.blessing && <BlessingChip blessing={draft.blessing} mapRules={draft.mapRules}/>}<DraftFormatChip queueContext={draft.queueContext}/></>}</div>
     <div className="arena-draft-columns draft-columns">{teamPanel('team1', 0)}<div className="arena-draft-center">
-      <section className="arena-races"><h2 className="label">Races · {raceCount} picked + tiebreaker</h2>{limits && <p className="map-limits" title="Map limits for this draft">{limits}</p>}<ol>{Array.from({ length: Math.max(raceCount, races.length) }, (_, index) => {
+      <section className="arena-races"><div className="race-heading"><h2 className="label">Races · {raceCount} picked + tiebreaker</h2>{limits && <p className="map-limits" title="Map limits for this draft">{limits}</p>}</div><ol>{Array.from({ length: Math.max(raceCount, races.length) }, (_, index) => {
         const race = races[index]; return <li className={`arena-race ${race?.team === 'team1' ? 'team-1' : 'team-2'} ${race ? '' : 'pending'}`} key={index}><b className="num">{index + 1}</b><span>{race ? <><strong>{race.track ?? race.name}{race.distance ? ` ${race.distance}` : ''}{race.variant ? ` ${race.variant}` : ''}</strong><small>{[race.surface, race.ground, race.weather, race.season].filter(Boolean).join(' · ') || race.details || 'Conditions not shared'}</small></> : <strong>Awaiting race pick</strong>}</span><i/></li>;
       })}<li className={`arena-race tiebreaker ${draft.tiebreakerMap ? '' : 'pending'}`}><b className="num">TB</b><span><strong>{draft.tiebreakerMap ? `${draft.tiebreakerMap.track ?? draft.tiebreakerMap.name}${draft.tiebreakerMap.distance ? ` ${draft.tiebreakerMap.distance}` : ''}` : 'Awaiting tiebreaker'}</strong>{draft.tiebreakerMap && <small>{[draft.tiebreakerMap.surface, draft.tiebreakerMap.ground, draft.tiebreakerMap.weather, draft.tiebreakerMap.season].filter(Boolean).join(' · ') || draft.tiebreakerMap.details || 'Conditions not shared'}</small>}</span><i/></li></ol>
-        {!!candidates.length && <div className="arena-candidates"><h3 className="label">Tiebreaker candidates</h3><ol>{candidates.map((candidate, index) => {
-          const map = candidate.map, conditions = [map.surface, map.ground, map.weather, map.season].filter(Boolean).join(' · ');
-          return <li className={`arena-candidate ${candidate.selected ? 'selected' : ''} ${candidate.bannedBy.length ? 'banned' : ''}`} key={map.mapId ?? index}>
-            <strong>{map.track ?? map.name}{map.variant ? ` (${map.variant})` : ''}{map.distance ? ` ${map.distance}` : ''}</strong>{conditions && <small>{conditions}</small>}
-            {(candidate.selected || candidate.bannedBy.length > 0) && <span className="candidate-tags">{candidate.selected && <b className="candidate-tag selected">Tiebreaker</b>}{candidate.bannedBy.map(team => <b className={`candidate-tag ${team === 'team1' ? 'team-1' : 'team-2'}`} key={team}>{candidate.automatic ? 'Auto-banned' : 'Banned'} · {draft.teams[team].name ?? team}</b>)}</span>}
-          </li>;
-        })}</ol></div>}
         {!!vetoed.length && <p className="vetoed-maps">Vetoed maps: {vetoed.map((race, index) => <s key={index}>{race.name}{index < vetoed.length - 1 ? ', ' : ''}</s>)}</p>}
       </section>
       {pickOrder?.length ? <section className="arena-pick-order"><h2 className="label">Pick order · {pickOrder.length} made</h2><ol>{pickOrder.map((action, index) => <li className={action.team === 'team1' ? 'team-1' : 'team-2'} key={`${action.team}-${index}`} title={`${index + 1}. ${draft.teams[action.team].name}: ${action.name}`}><Portrait action={action}/><span className="num">{index + 1}</span></li>)}</ol></section> : null}
     </div>{teamPanel('team2', 1)}</div>
+    {!!candidates.length && <div className="arena-candidates"><h3 className="label">Tiebreaker candidates</h3><ol>{candidates.map((candidate, index) => {
+      const map = candidate.map, conditions = [map.surface, map.ground, map.weather, map.season].filter(Boolean).join(' · ');
+      return <li className={`arena-candidate ${candidate.selected ? 'selected' : ''} ${candidate.bannedBy.length ? 'banned' : ''}`} key={map.mapId ?? index}>
+        <strong>{map.track ?? map.name}{map.variant ? ` (${map.variant})` : ''}{map.distance ? ` ${map.distance}` : ''}</strong>{conditions && <small>{conditions}</small>}
+        {(candidate.selected || candidate.bannedBy.length > 0) && <span className="candidate-tags">{candidate.selected && <b className="candidate-tag selected">Tiebreaker</b>}{candidate.bannedBy.map(team => <b className={`candidate-tag ${team === 'team1' ? 'team-1' : 'team-2'}`} key={team}>{candidate.automatic ? 'Auto-banned' : 'Banned'} · {draft.teams[team].name ?? team}</b>)}</span>}
+      </li>;
+    })}</ol></div>}
   </section>;
 }

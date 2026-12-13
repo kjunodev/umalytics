@@ -75,4 +75,41 @@ export async function runDesktopPrepShots({ open, nav, shot, check }) {
     }
     await draftPage.close();
   }
+
+  const lobby = await open('lobby', 1000, 740);
+  await lobby.waitForFunction(() => document.querySelectorAll('.arena-stats').length === 10);
+  await lobby.evaluate(() => document.fonts.ready);
+  check(await lobby.locator('main').evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'Default ten-player lobby fits the initial window');
+  check(await lobby.locator('.arena-stats').evaluateAll(strips => strips.every(strip =>
+    [...strip.children].every(cell => {
+      const { left, width } = cell.getBoundingClientRect();
+      return [...cell.children].every(child => {
+        const rect = child.getBoundingClientRect();
+        return Math.abs(rect.left + rect.width / 2 - left - width / 2) <= 1 && rect.width <= width;
+      });
+    }))), 'Lobby values and labels fit and share a center line');
+  await shot(lobby, 'lobby-default-1000x740');
+  await nav(lobby, 'Stamina');
+  await lobby.getByRole('group', { name: 'Strategy', exact: true }).getByRole('button', { name: 'Runaway' }).click();
+  await lobby.getByRole('tab', { name: 'Race', exact: true }).click();
+  const rival = lobby.getByRole('checkbox', { name: 'Runaway rival' });
+  check(!await rival.isChecked(), 'Runaway rival defaults off');
+  await rival.check();
+  await shot(lobby, 'runaway-rival');
+  await lobby.getByRole('checkbox', { name: 'Spot Struggle', exact: true }).uncheck();
+  check(await rival.isDisabled() && !await rival.isChecked(), 'Spot Struggle gates the rival');
+  await lobby.close();
+
+  const compact = await open('lobby', 440, 860);
+  await compact.waitForFunction(() => document.querySelectorAll('.compact-player-row').length === 10);
+  await compact.evaluate(() => document.fonts.ready);
+  check(await compact.evaluate(() => {
+    const center = el => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+    const labels = [...document.querySelectorAll('.compact-caption span')].slice(1);
+    return [...document.querySelectorAll('.compact-player-row')].every(row =>
+      Math.abs(row.clientWidth + 2 - row.closest('ol').clientWidth) <= 1 &&
+      [...row.querySelectorAll(':scope > .num')].every((cell, i) => Math.abs(center(cell) - center(labels[i])) < 1));
+  }), 'Compact player rows fill the list and share stat columns');
+  await shot(compact, 'compact-aligned-440x860');
+  await compact.close();
 }

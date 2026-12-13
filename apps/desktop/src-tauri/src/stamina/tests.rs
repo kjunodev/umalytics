@@ -1,5 +1,11 @@
 use super::*;
 
+#[path = "../../../../../tests/desktop-draft-sampling.rs"]
+mod draft_sampling;
+
+#[path = "../../../../../tests/desktop-runaway-rival.rs"]
+mod runaway_rival;
+
 fn engine_data_dir() -> &'static Path {
     crate::resources::engine_dir().unwrap()
 }
@@ -278,6 +284,7 @@ fn input() -> Input {
         assume_skills_activate: true,
         rushed: true,
         spot_struggle: false,
+        runaway_rival: false,
         dueling: false,
         lane_movement: true,
     }
@@ -634,6 +641,7 @@ fn draft_heal_rates_are_measured_independently_on_each_course() {
         assume_skills_activate: i.assume_skills_activate,
         rushed: i.rushed,
         spot_struggle: i.spot_struggle,
+        runaway_rival: i.runaway_rival,
         dueling: i.dueling,
         lane_movement: i.lane_movement,
     };
@@ -899,6 +907,7 @@ fn multi_race_validation_events_and_cancellation() {
         assume_skills_activate: i.assume_skills_activate,
         rushed: i.rushed,
         spot_struggle: i.spot_struggle,
+        runaway_rival: i.runaway_rival,
         dueling: i.dueling,
         lane_movement: i.lane_movement,
     };

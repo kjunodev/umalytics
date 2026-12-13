@@ -3,6 +3,7 @@ import { draftSnapshotFixture } from './fixtures/stamina-draft.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { canonicalJson } from '../apps/desktop/src/canonicalJson.mjs';
 import ts from 'typescript';
 import bundled from '../apps/desktop/src-tauri/data/role-kits.json' with { type: 'json' };
 import pool from '../apps/desktop/src-tauri/data/drafter-map-pool-global.json' with { type: 'json' };
@@ -19,7 +20,7 @@ const state = module('../apps/desktop/src/staminaState.ts', {
 });
 const presets = module('../apps/desktop/src/staminaPresetState.ts', { './staminaTypes': types, './staminaState': state, '../src-tauri/data/role-kits.json': { default: bundled } });
 const blessing = module('../packages/core/src/room/blessing.ts', { '../umas/umaPortraits': { normalizeUmaOutfitId: id => id } });
-const draft = module('../apps/desktop/src/staminaDraft.ts', { './staminaTypes': types, '@umalytics/core/room/blessing': blessing });
+const draft = module('../apps/desktop/src/staminaDraft.ts', { './staminaTypes': types, '@umalytics/core/room/blessing': blessing, './canonicalJson.mjs': { canonicalJson } });
 const answers = module('../apps/desktop/src/staminaAnswers.ts', { './staminaDraft': draft });
 const catalog = { courses: pool.maps.map(m => ({ ...m, track_name: m.track, surface: m.surface === 'Turf' ? 1 : 2 })),
   skills: [...new Set(Object.values(bundled).filter(Array.isArray).flat()), 202051, 210052, 201241].map(id => ({ id, rarity: 'white' })).concat([{ id: 1, rarity: 'unique' }]) };
@@ -166,6 +167,34 @@ test('seven-race screenshot fixture resolves the full pool and partial draft sta
   assert.equal(draft.draftRaces(draftSnapshotFixture(true), catalog).length, 1);
 });
 
+
+test('draft reuses completed checks across late picks, moves and cancellation, with exact engine inputs only', () => {
+  const slots = draft.draftRaces(draftSnapshotFixture(), catalog);
+  const input = types.defaultStaminaInput;
+  const previous = { matchCode: 'ABC123', slots: [...slots.slice(0, 4), slots[6]], input,
+    results: [0, 1, 2, 3, 6].map(index => ({ index })) };
+  const plan = (changes = {}, room = 'ABC123') => draft.draftBatch(slots, room, { ...input, ...changes }, previous);
+  const next = plan({ request_id: 'new', race: slots[4].race });
+  assert.deepEqual(plain(next.pending), [4, 5]);
+  assert.equal(next.results[6], previous.results[4]);
+  const partial = { ...previous, slots, results: next.results };
+  partial.results[4] = { index: 4 };
+  assert.deepEqual(plain(draft.draftBatch(slots, 'ABC123', input, partial).pending), [5]);
+  partial.results[5] = { index: 5 };
+  assert.equal(draft.draftBatch(slots, 'ABC123', input, partial).pending.length, 0);
+  for (const key of ['ground_condition', 'season', 'weather', 'map_id']) {
+    const changed = slots.map((slot, i) => i === 2 ? { ...slot, race: { ...slot.race, [key]: key === 'map_id' ? 'other' : 1 } } : slot);
+    assert.deepEqual(plain(draft.draftBatch(changed, 'ABC123', input, partial).pending), [2]);
+  }
+  assert.equal(plan({}, 'other').pending.length, 7);
+  for (const change of [{ target: 95 }, { seeds: 12 }, { field: 'mirror' }, { rushed: false },
+    { build: { ...input.build, skills: [{ id: 1, level: 1 }] } }, { build: { ...input.build, stats: { ...input.build.stats, stamina: 701 } } }]) {
+    assert.equal(plan(change).pending.length, 7);
+  }
+  const unknown = draft.draftBatch([{ raw: 'unknown' }, slots[4]], 'ABC123', input, previous);
+  assert.deepEqual(plain(unknown.pending), [1]);
+  assert.equal(unknown.results[0], undefined);
+});
 
 test('unknown course diagnostics preserve exact drafter details and include only requested metadata', () => {
   const slot = { raw: 'Unknown track · 2000 · Turf · Firm', choiceKey: 'id:unknown', reason: 'No exact course in the drafter pool', label: 'Unknown course', secret: 'excluded' };

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode, type Ref } from 'react';
-import { HpAmounts, SkillIcon } from './SkillPicker';
+import { EvolutionBadge, HpAmounts, SkillIcon } from './SkillPicker';
 import { filterShopOffers, shopOffers, type ShopFilter, type ShopSort } from './staminaShop';
 import { hintDiscount, purchaseList, purchasePlan, selectTier, type ScreenshotImport, type SkillChain } from './staminaScreenshot';
 import { displaySkillName, type Catalog } from './staminaTypes';
@@ -75,6 +75,7 @@ export function StaminaSkillShop({ catalog, scan, chains, plan, skillCount, runn
           return <tr key={`${chain.key}-${step.id}`} data-bought={bought}>
             <th scope="row"><span className="import-skill-name"><SkillIcon skill={meta}/><span>{offerName}</span></span>
               <span className="shop-tags">
+                <EvolutionBadge skill={meta}/>
                 {recovery && <small>Recovery</small>}{gold && <small>Gold</small>}
                 {step.removal && <small>Debuff / Remove</small>}
                 {hp.some(effect => effect.value < 0) && <small>Drain</small>}

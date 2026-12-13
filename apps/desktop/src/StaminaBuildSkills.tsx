@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { HpAmounts, SkillIcon } from './SkillPicker';
+import { EvolutionBadge, HpAmounts, SkillIcon } from './SkillPicker';
 import { shopPrice } from './StaminaSkillShop';
 import { hintDiscount, purchasePlan, type ScreenshotImport, type SkillChain } from './staminaScreenshot';
 import { displaySkillName, type Catalog, type CatalogSkill, type StaminaBuild } from './staminaTypes';
@@ -27,6 +27,7 @@ export function StaminaBuildSkills({ catalog, scan, chains, manual, uniques, pla
     const skill = meta.get(id);
     const hp = removal ? [] : catalog.hp_effects?.[id] ?? [];
     return <span className="import-skill-name"><SkillIcon skill={skill}/><span>{removal ? 'Remove ' : ''}{name(id)}</span>
+      <EvolutionBadge skill={skill}/>
       {!removal && (skill?.hp_recovery || hp.some(effect => effect.value > 0)) && <small>Recovery</small>}
       {hp.some(effect => effect.value < 0) && <small className="import-warning">Drain</small>}
       {hp.length > 0 && <HpAmounts effects={hp}/>}

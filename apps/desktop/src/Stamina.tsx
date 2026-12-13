@@ -5,7 +5,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { DraftSnapshot } from '@umalytics/shared';
 import { StaminaPresets } from './StaminaPresets';
 import { loadPresets, savePresets, restorePresets, type PresetMemory } from './staminaPresetState';
-import { draftRaces, draftFingerprint, unknownCourseDiagnostics, passes, type DraftRace, type CourseChoices } from './staminaDraft';
+import { draftBatch, draftInputKey, draftRaces, draftFingerprint, unknownCourseDiagnostics, passes, type DraftRace, type DraftRun, type CourseChoices } from './staminaDraft';
 import { StaminaResults } from './StaminaResults';
 import { StaminaUmaPicker } from './StaminaUmaPicker';
 import { StaminaScreenshotImport } from './StaminaScreenshotImport';
@@ -20,7 +20,7 @@ import { formatStamina, raceName, staminaMargin } from './staminaAnswers';
 import { getVersion } from '@tauri-apps/api/app';
 import { canonicalJson } from './canonicalJson.mjs';
 
-export interface DraftRun { matchCode?: string; fingerprint: string; input: StaminaInput; slots: DraftRace[]; results: (StaminaResult | undefined)[] }
+export type { DraftRun } from './staminaDraft';
 
 const styles = roleNames.slice(0, 4);
 const grades = ['G', 'F', 'E', 'D', 'C', 'B', 'A', 'S'];
@@ -59,8 +59,7 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
   const [presetError, setPresetError] = useState('');
   const [presetWritable, setPresetWritable] = useState(false);
   const [storedDraftRun, setDraftRun] = useState<DraftRun>();
-  const draftRun = storedDraftRun?.matchCode === draft?.matchCode ? storedDraftRun : undefined;
-  const [detail, setDetail] = useState<number>();
+  const [detail, setDetail] = useState<StaminaResult>();
   const batchSlots = useRef<number[] | null>(null);
   const [courseChoices, setCourseChoices] = useState<CourseChoices>({});
   const [courseChoice, setCourseChoice] = useState<{ code: string; key: string; raw: string }>();
@@ -79,6 +78,17 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
   const [copyStatus, setCopyStatus] = useState('');
   const [dataError, setDataError] = useState<{ details: string }>();
   const [dataCopyStatus, setDataCopyStatus] = useState('');
+  const races = useMemo(() => catalog ? draftRaces(draft, catalog, courseChoices) : [], [draft, catalog, courseChoices]);
+  const fingerprint = draftFingerprint(draft, races);
+  const engineInput = staminaEngineInput({ ...input, request_id: '' }, fallbackStamina);
+  const draftRun = useMemo(() => {
+    if (!storedDraftRun || storedDraftRun.matchCode !== draft?.matchCode) return undefined;
+    // Incoming events use the submitted slot order until the batch settles.
+    if (running || fingerprint === storedDraftRun.fingerprint) return storedDraftRun;
+    const { results } = draftBatch(races, draft?.matchCode, storedDraftRun.input, storedDraftRun);
+    return { ...storedDraftRun, fingerprint, slots: races, results };
+  }, [storedDraftRun, draft?.matchCode, fingerprint, races, running]);
+  const batchPlan = draftBatch(races, draft?.matchCode, engineInput, draftRun);
   useEffect(() => { onDraftRunChange?.(draftRun); }, [draftRun, onDraftRunChange]);
   useEffect(() => { if (openDraft) { setMode('draft'); setDetail(undefined); setPopover(undefined); } }, [openDraft]);
 
@@ -163,21 +173,26 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
     catch { setCopyStatus('Unable to copy diagnostics.'); }
   };
   const patchRace = (next: Partial<StaminaInput['race']>) => setInput(previous => ({ ...previous, race: { ...previous.race, ...next } }));
-  const races = catalog ? draftRaces(draft, catalog, courseChoices) : [];
-  const fingerprint = draftFingerprint(draft, races);
   const run = async () => {
+    if (mode === 'draft' && !batchPlan.pending.length) return;
     if (!drawer.current?.querySelectorAll('input:invalid').length && ready) {
       const request_id = crypto.randomUUID(), submitted = { ...engineInput, request_id };
       active.current = request_id;
-      batchSlots.current = mode === 'draft' ? races.flatMap((race, i) => race.race ? [i] : []) : null;
-      if (mode === 'draft') { setDraftRun({ matchCode: draft?.matchCode, fingerprint, input: structuredClone(submitted), slots: structuredClone(races), results: [] }); setDetail(undefined); }
+      batchSlots.current = mode === 'draft' ? batchPlan.pending : null;
+      if (mode === 'draft') { setDraftRun({ matchCode: draft?.matchCode, fingerprint, input: structuredClone(submitted), slots: structuredClone(races), results: batchPlan.results }); setDetail(undefined); }
       setRunning(true); setCancelling(false); setProgress(undefined); setError(''); setPopover(undefined);
       try {
         if (mode === 'draft') {
           const { race: _race, ...batch } = submitted;
           const slots = batchSlots.current!;
           const data = await invoke<StaminaResult[]>('stamina_check_races', { input: { ...batch, races: slots.map(i => races[i]!.race!) } });
-          if (active.current === request_id) setDraftRun(previous => { if (!previous) return previous; const results = [...previous.results]; data.forEach((item, i) => { results[slots[i]!] = item; }); return { ...previous, results }; });
+          if (active.current === request_id) setDraftRun(previous => {
+            if (!previous) return previous;
+            const results = [...previous.results];
+            // Preserve an open detail view when the same result was already streamed.
+            data.forEach((item, i) => { results[slots[i]!] ??= item; });
+            return { ...previous, results };
+          });
         } else {
           const data = await invoke<StaminaResult>('stamina_check', { input: submitted });
           if (active.current === request_id) { setResult(data); setProgress({ request_id, map_id: data.input.race.map_id, completed: data.races, total: data.races, stage: 'done', percent: 100 }); }
@@ -201,15 +216,14 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
   const manualPicker = searchCatalog && <SkillPicker catalog={searchCatalog} showSelected={false} addLabel="Add any skill" skills={manual}
     recent={recent} onRecent={setRecent} limit={100 - uniques.length - (ordinary.length - manual.length)} onChange={onManual}/>;
   const openShop = () => { shop.current?.scrollIntoView({ block: 'nearest' }); shop.current?.focus({ preventScroll: true }); };
-  const engineInput = staminaEngineInput({ ...input, request_id: '' }, fallbackStamina);
-  const lastInput = mode === 'draft' ? draftRun?.input : result?.input;
-  const staleInputs = lastInput && canonicalJson(engineInput) !== canonicalJson({ ...lastInput, request_id: '' });
+  const staleInputs = mode === 'draft' ? draftRun?.results.some(Boolean) && draftInputKey(engineInput) !== draftInputKey(draftRun.input)
+    : result && canonicalJson(engineInput) !== canonicalJson({ ...result.input, request_id: '' });
   const compactRace = selectedCourse ? `${selectedCourse.track_name} ${selectedCourse.distance} · ${selectedCourse.surface === 1 ? 'Turf' : 'Dirt'}${selectedCourse.variant ? ` · ${selectedCourse.variant}` : ''}` : 'Choose race';
   const toggle = (name: Popover, target: HTMLButtonElement) => { popupTrigger.current = target; setPopover(popover === name ? undefined : name); };
   const trigger = (name: Popover, label: string, content: ReactNode) => <button type="button" aria-label={label} aria-haspopup="dialog" aria-expanded={popover === name} aria-controls={popover === name ? 'stamina-popover' : undefined} disabled={!ready || running} onClick={e => toggle(name, e.currentTarget)}>{content}</button>;
   const aptitude = (group: 'distance' | 'style' | 'ground', i: number, label: string) => <Picker key={label} label={label} value={input.build[group][i]!} options={grades} onChange={value => { const values = [...input.build[group]]; values[i] = value; patchBuild({ [group]: values }); }}/>;
   const stageLabel = progress?.stage === 'done' ? (progress.percent === 100 ? 'Done' : 'Race finished') : progress?.stage === 'refining' ? 'Refining thresholds' : 'Mapping the curve';
-  const shownRaces = draftRun?.slots.map((slot, i) => !draftRun.results[i] && races[i]?.raw === slot.raw ? races[i]! : slot) ?? races;
+  const shownRaces = draftRun?.slots ?? races;
   const finished = (draftRun?.results ?? []).filter((r): r is StaminaResult => !!r);
   const short = finished.filter(r => !passes(r));
   const worst = short.reduce<StaminaResult | undefined>((current, race) =>
@@ -217,8 +231,10 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
   const assessment = view === 'assessment';
   const shopBeforeCheck = shopScan && mode === 'any' && !result;
   const credits = <footer>Simulated with uma-race-simulator (MIT). Game data © Cygames.</footer>;
-  const runDisabled = !ready || (mode === 'draft' ? !draft || !races.some(r => r.race) : !selectedCourse || !!selectedCourse.unavailable_reason);
-  const runLabel = mode === 'draft' ? `Run ${races.filter(r => r.race).length} races` : 'Run check';
+  const remaining = batchPlan.pending.length;
+  const runDisabled = !ready || (mode === 'draft' ? !draft || !remaining : !selectedCourse || !!selectedCourse.unavailable_reason);
+  const runLabel = mode === 'any' ? 'Run check' : !remaining && batchPlan.results.some(Boolean) ? 'Up to date'
+    : `Run ${remaining} ${remaining === 1 ? 'race' : 'races'}`;
   const changePresets = (next: PresetMemory) => { setPresets(next); if (presetWritable) void savePresets(next).then(() => setPresetError('')).catch(() => setPresetError('Presets could not be saved. Your edits are still available until reload.')); };
   if (dataError) return <section className="panel stamina-data-error" role="alert">
     <h2>UmaLytics could not load its race data.</h2>
@@ -262,9 +278,9 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
     {!shopBeforeCheck && <section className={`stamina-results${running && mode === 'any' && result ? ' previous-result' : ''}`} aria-label="Result">
       {mode === 'draft' ? !draft && !draftRun ? <div className="panel result-empty"><h2>No draft available</h2><p>Share a live room from Uma Drafter to check its races, or choose Any course.</p></div> : <>
         {draftRun && fingerprint !== draftRun.fingerprint && <p className="stale-notice" role="status">Draft changed since this run</p>}
-        {detail !== undefined && draftRun?.results[detail] ? <>
+        {detail && draftRun?.results.includes(detail) ? <>
           <button type="button" className="back-to-draft" onClick={() => setDetail(undefined)}>← Back to draft races</button>
-          <StaminaResults result={draftRun.results[detail]!} view={view} skills={catalog?.skills ?? []}/>
+          <StaminaResults result={detail} view={view} skills={catalog?.skills ?? []}/>
         </> : <>
           <div className="draft-summary">
             <h2>{assessment && finished.length ? short.length ? `Short on ${short.length} of ${finished.length} races · worst ${raceName(worst!.course)}` : `Enough for all ${finished.length} checked races` : 'Draft races'}</h2>
@@ -278,15 +294,15 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
                 const slot = shownRaces[i], data = draftRun?.results[i];
                 const state = data && assessment ? passes(data) ? 'race-pass' : 'race-short' : slot?.reason ? 'race-unknown' : '';
                 const margin = data ? staminaMargin(data) : null;
-                const pending = slot?.reason ? 'Can’t run' : running && i === batchSlots.current?.[progress?.race_index ?? 0] ? 'Running…' : slot?.race ? running ? 'Queued' : 'Not run' : 'Waiting';
+                const pending = slot?.reason ? 'Can’t run' : running && i === batchSlots.current?.[progress?.race_index ?? 0] ? 'Running…' : slot?.race ? 'Queued' : 'Waiting';
                 return <tr className={state} key={i}>
                   <th scope="row">
                     <div className="ledger-race">
                       <span className="race-number">{i + 1}</span>
                       <span className="draft-race-name">{data ?
-                        <button type="button" className="draft-race-link" onClick={() => setDetail(i)} aria-label={`Race ${i + 1}: ${slot?.label}`}>{slot?.label}</button>
+                        <button type="button" className="draft-race-link" onClick={() => setDetail(data)} aria-label={`Race ${i + 1}: ${slot?.label}`}>{slot?.label}</button>
                         : <strong>{slot?.label ?? 'Awaiting draft race'}</strong>}
-                        <small>{slot?.reason ?? (data && slot?.race ? `${groundNames[slot.race.ground_condition - 1]} · ${weatherNames[slot.race.weather - 1]} · ${seasonNames[slot.race.season - 1]}` : pending)}</small>
+                        <small>{slot?.reason ?? (slot?.race ? `${!data && running ? `${pending} · ` : ''}${groundNames[slot.race.ground_condition - 1]} · ${weatherNames[slot.race.weather - 1]} · ${seasonNames[slot.race.season - 1]}` : pending)}</small>
                         {slot?.reason && <small>{slot.raw}</small>}
                       </span>
                     </div>

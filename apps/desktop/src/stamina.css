@@ -213,11 +213,16 @@
 .stamina-layout .result-table .stamina-table-gap td { padding: 2px; text-align: center; color: var(--tx3); }
 .stamina-layout .draft-summary h2 { font-size: 20px; line-height: 1.2; }
 .stamina-layout .draft-summary p { font-size: 12px; color: var(--tx3); }
+.stamina-main:not(.has-shop) .stamina-results > .draft-race-table { flex-grow: 1; max-height: 660px; }
+.stamina-layout .draft-race-table table { height: 100%; }
+.stamina-layout .draft-race-table thead { height: 26px; }
 .stamina-layout .draft-race-table { padding: 4px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--s1); }
 .draft-race-table .ledger-value { width: 58px; }
 .draft-race-table .ledger-margin { width: 72px; }
 .stamina-layout .draft-race-table :is(th:not(:first-child), td) { text-align: right; }
 .stamina-layout .draft-race-table th, .stamina-layout .draft-race-table td { padding: 5px 4px; }
+.stamina-layout .draft-race-table tbody tr { height: 44px; }
+.stamina-layout .draft-race-table tbody tr:has(.draft-race-link):hover { background: var(--s2); }
 .stamina-layout .draft-race-table tbody tr:last-child > * { border-bottom: 0; }
 .ledger-race { display: flex; align-items: center; gap: 7px; }
 .race-number { display: grid; place-items: center; flex: none; border-radius: 5px; background: var(--s3); width: 23px; height: 23px; font: 700 13px var(--font-display); }
@@ -225,7 +230,7 @@
 .stamina-layout .draft-race-link { display: block; min-height: 0; padding: 0; border: 0; background: transparent; color: var(--acc); text-align: left; overflow-wrap: anywhere; white-space: normal; }
 .stamina-layout .draft-race-link:hover { text-decoration: underline; }
 .stamina-layout .draft-race-name :is(strong, button) { font-size: 13px; font-weight: 600; }
-.stamina-layout .draft-race-name small { display: block; font-size: 11px; color: var(--tx3); }
+.stamina-layout .draft-race-name small { display: block; margin-top: 2px; font-size: 12px; color: var(--tx3); }
 .stamina-layout .draft-race-table :is(.race-value, .race-outcome) { font: 400 11.5px var(--font-mono); color: var(--tx2); }
 .stamina-layout .race-pass .race-outcome { color: var(--good); }
 .stamina-layout .race-short .race-outcome { color: var(--bad); }

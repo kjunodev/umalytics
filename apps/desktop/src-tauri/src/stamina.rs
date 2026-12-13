@@ -432,6 +432,8 @@ pub struct Input {
     rushed: bool,
     #[serde(default = "default_true")]
     spot_struggle: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    runaway_rival: bool,
     #[serde(default = "default_true")]
     dueling: bool,
     #[serde(default = "default_true")]
@@ -456,6 +458,8 @@ pub struct MultiInput {
     rushed: bool,
     #[serde(default = "default_true")]
     spot_struggle: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    runaway_rival: bool,
     #[serde(default = "default_true")]
     dueling: bool,
     #[serde(default = "default_true")]
@@ -655,6 +659,8 @@ pub struct RaceResultEvent {
     result: CheckResult,
 }
 
+const RUNAWAY_SKILL: i32 = 202051;
+
 fn race_input(input: &Input, course: &Course) -> RaceInput {
     let b = &input.build;
     let build = HorseInput {
@@ -687,6 +693,9 @@ fn race_input(input: &Input, course: &Course) -> RaceInput {
         Field::AverageLobby | Field::Mirror | Field::WeakLobby => &[1, 1, 2, 2, 2, 3, 3, 4],
     };
     let mut horses = vec![build];
+    // The engine groups Runaways separately for spot struggle. Give one
+    // opposing Front the skill and leave proximity and timing to the engine.
+    let mut add_rival = input.runaway_rival && effective_style(b) == 5;
     for (i, style) in opponents.iter().enumerate() {
         let stats = match input.field {
             Field::Mirror => b.stats.clone(),
@@ -713,6 +722,15 @@ fn race_input(input: &Input, course: &Course) -> RaceInput {
             guts: stats.guts,
             wiz: stats.wiz,
             running_style: *style,
+            skills: if add_rival && *style == 1 {
+                add_rival = false;
+                vec![SkillInput {
+                    skill_id: RUNAWAY_SKILL,
+                    level: 1,
+                }]
+            } else {
+                Vec::new()
+            },
             motivation: 5,
             proper_distance: [7; 4],
             proper_running_style: [7; 4],
@@ -802,7 +820,7 @@ fn heal_equivalent(stamina: i32, distance: i32, style: i32, fraction: f64) -> f6
     fraction * (f64::from(stamina) + f64::from(distance) / (0.8 * coef))
 }
 fn effective_style(build: &Build) -> i32 {
-    if build.running_style == 1 && build.skills.iter().any(|s| s.id == 202051) {
+    if build.running_style == 1 && build.skills.iter().any(|s| s.id == RUNAWAY_SKILL) {
         5
     } else {
         build.running_style
@@ -1271,6 +1289,7 @@ fn batch_inputs(input: MultiInput, engine: &Engine) -> Result<Vec<Input>, String
             assume_skills_activate: input.assume_skills_activate,
             rushed: input.rushed,
             spot_struggle: input.spot_struggle,
+            runaway_rival: input.runaway_rival,
             dueling: input.dueling,
             lane_movement: input.lane_movement,
         })
