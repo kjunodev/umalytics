@@ -1,6 +1,7 @@
 import type { DraftSnapshot, DraftMapSelection, DraftTiebreakerMap } from '@umalytics/shared';
 import { BARB_GROUND, BARB_WEATHER, isGodolphinBarb } from '@umalytics/core/room/blessing';
-import { groundNames, weatherNames, seasonNames, type Catalog, type Course, type RaceSelection, type StaminaResult } from './staminaTypes';
+import { groundNames, weatherNames, seasonNames, type Catalog, type Course, type RaceSelection, type StaminaInput, type StaminaResult } from './staminaTypes';
+import { canonicalJson } from './canonicalJson.mjs';
 
 export interface DraftRace { label: string; raw: string; race?: RaceSelection; course?: Course; reason?: string; choiceKey?: string }
 export type CourseChoices = Record<string, Record<string, string>>;
@@ -44,6 +45,27 @@ export function draftRaces(snapshot: DraftSnapshot | undefined, catalog: Catalog
 export function draftFingerprint(snapshot: DraftSnapshot | undefined, races: DraftRace[]): string {
   return JSON.stringify([snapshot?.matchCode ?? null, races.map(r => [r.race ?? null, r.course?.id ?? null, r.race ? null : r.raw, r.reason ?? null])]);
 }
+export interface DraftRun { matchCode?: string; fingerprint: string; input: StaminaInput; slots: DraftRace[]; results: (StaminaResult | undefined)[] }
+
+export function draftInputKey({ request_id: _request, race: _singleCourse, ...batch }: StaminaInput): string {
+  return canonicalJson(batch);
+}
+
+// A late pick can move the tiebreaker. Match the resolved course and conditions,
+// never the slot number, and only carry completed results across batches.
+export function draftBatch(slots: DraftRace[], matchCode: string | undefined, input: StaminaInput, previous?: DraftRun) {
+  const completed = new Map<string, StaminaResult>();
+  if (previous && previous.matchCode === matchCode && draftInputKey(previous.input) === draftInputKey(input)) {
+    previous.slots.forEach(({ race }, index) => {
+      const result = previous.results[index];
+      if (race && result) completed.set(canonicalJson(race), result);
+    });
+  }
+  const results = slots.map(({ race }) => race && completed.get(canonicalJson(race)));
+  const pending = slots.flatMap(({ race }, index) => race && !results[index] ? [index] : []);
+  return { results, pending };
+}
+
 export function passes(result: StaminaResult): boolean {
   return result.thresholds.joint !== null && result.current.stamina >= result.thresholds.joint && result.current.joint_percent >= result.input.target;
 }

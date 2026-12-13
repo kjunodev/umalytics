@@ -5,7 +5,7 @@ export interface Course {
   variant: string | null; course_set_id: number; race_instance_id: number;
   race_id: number; grade: number; time: number; month: number; instance_reason: string; unavailable_reason: string | null;
 }
-export interface CatalogSkill { id: number; name: string; hp_recovery: boolean; rarity: 'white' | 'gold' | 'unique'; icon_path: string | null }
+export interface CatalogSkill { id: number; name: string; hp_recovery: boolean; rarity: 'white' | 'gold' | 'unique' | 'evolution'; icon_path: string | null }
 export const displaySkillName = (name: string) => name.replace(/ \(inherited\)$/, '');
 export interface HpEffect { value: number; conditional: boolean; other_runner: boolean }
 export interface CatalogUma {
@@ -28,7 +28,7 @@ export interface StaminaBuild {
 export interface RaceSelection { map_id: string; ground_condition: number; weather: number; season: number }
 export type StaminaField = 'pacemaker' | 'average_lobby' | 'mirror';
 export interface StaminaInput {
-  request_id: string; target: 90 | 95 | 99; build: StaminaBuild; race: RaceSelection; field: StaminaField; seeds: number | null; assume_skills_activate: boolean; rushed: boolean; spot_struggle: boolean; dueling: boolean; lane_movement: boolean;
+  request_id: string; target: 90 | 95 | 99; build: StaminaBuild; race: RaceSelection; field: StaminaField; seeds: number | null; assume_skills_activate: boolean; rushed: boolean; spot_struggle: boolean; runaway_rival?: boolean; dueling: boolean; lane_movement: boolean;
 }
 export interface StaminaEditorBuild extends StaminaBuild { umaCardId?: number; usesDefaultStamina?: true }
 export type ImportedBuild = { build: StaminaEditorBuild; screenshotImport?: ScreenshotImport };
@@ -45,8 +45,9 @@ export function staminaValue(build: StaminaEditorBuild, fallback = defaultStamin
 
 export function staminaEngineInput(input: StaminaEditorInput, fallback = defaultStamina): StaminaInput {
   const { umaCardId: _umaCardId, usesDefaultStamina: _usesDefaultStamina, ...build } = input.build;
-  const { screenshotImport: _screenshotImport, importUndo: _importUndo, ...engineInput } = input;
-  return { ...engineInput, build: { ...build, stats: { ...build.stats, stamina: staminaValue(input.build, fallback) } } };
+  const { screenshotImport: _screenshotImport, importUndo: _importUndo, runaway_rival, ...engineInput } = input;
+  const rival = runaway_rival && input.spot_struggle && strategy(build) === 5;
+  return { ...engineInput, ...(rival && { runaway_rival: true }), build: { ...build, stats: { ...build.stats, stamina: staminaValue(input.build, fallback) } } };
 }
 export interface StaminaRates {
   joint_percent: number;

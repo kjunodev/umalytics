@@ -50,6 +50,7 @@ pub(super) fn bundled_hp_effects() -> BTreeMap<i32, Vec<HpEffect>> {
 
 pub(super) fn rarity(value: i32) -> &'static str {
     match value {
+        6 => "evolution",
         3..=5 => "unique",
         2 => "gold",
         _ => "white",
@@ -150,12 +151,16 @@ fn apply(skills: &mut [Skill], rows: &[Value], icons: &Icons) {
                     name.into()
                 };
             }
-            skill.rarity = match row["rarity"].as_i64() {
-                Some(2) => "gold",
-                Some(3..=5) if !inherited => "unique",
-                _ => "white",
+            if let Some(value) = row["rarity"]
+                .as_i64()
+                .and_then(|n| i32::try_from(n).ok())
+            {
+                skill.rarity = match rarity(value) {
+                    "unique" if *inherited => "white",
+                    kind => kind,
+                }
+                .into();
             }
-            .into();
             skill.icon_path = row["iconid"].as_i64().and_then(|id| icons.path(id));
         }
     }
@@ -184,6 +189,10 @@ pub(super) fn enrich_from(skills: &mut [Skill], dir: &Path) -> (bool, String, us
         icons.count(),
     )
 }
+
+#[cfg(test)]
+#[path = "../../../../../tests/desktop-evolution.rs"]
+mod evolution_tests;
 
 #[cfg(test)]
 mod tests {

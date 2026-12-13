@@ -60,9 +60,9 @@
 .arena-uma-catalog img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
 .arena-uma-catalog b { overflow-wrap: anywhere; text-align: center; font-size: 12px; font-weight: 500; }
 .arena-uma-catalog small { color: var(--tx3); font-size: 10px; }
-.uma-team-stats > .data-heading img { width: 56px; height: 56px; object-fit: cover; border-radius: 50%; margin: 0; }
-.uma-team-stats > .data-heading h2 { flex: 1; }
-.uma-team-stats section { margin-top: 20px; }
+.uma-team-stats .uma-detail-portrait { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--s3); font-size: 20px; margin: 0; }
+.uma-team-stats .uma-detail-portrait img { width: 100%; height: 100%; object-fit: contain; }
+
 .uma-team-stats h3 { border-left: 3px solid var(--team-accent); padding-left: 8px; margin-bottom: 12px; }
 .uma-team-stats .quiet-table th:first-child { width: 43%; }
 .settings-layout { display: grid; grid-template-columns: 140px minmax(0,1fr); max-width: 1050px; gap: 24px; }
@@ -83,7 +83,30 @@
 .arena-drawer-layer { position: fixed; inset: 0; z-index: var(--layer-dialog); font: 400 13px/1.35 var(--font-body); }
 .arena-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: color-mix(in srgb,var(--chrome) 70%,transparent); }
 .desktop-shell .arena-player-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(600px,100%); padding: 0; display: flex; flex-direction: column; border: 0; border-left: 1px solid var(--line); background: var(--s1); box-shadow: var(--shadow-overlay); overflow: hidden; animation: none; }
-.compact .compact-player-row { grid-template-columns: 30px minmax(0,1fr) 54px 58px 30px; }
+.compact .compact-players > li { width: 100%; min-width: 0; }
+.compact .compact-caption, .compact .compact-player-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0,1fr) 62px 60px 38px;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 10px;
+}
+.compact .compact-caption { padding-inline: 11px; color: var(--tx3); text-transform: uppercase; font-size: 11px; font-weight: 600; letter-spacing: .07em; }
+.compact-caption > :first-child { grid-column: span 2; }
+.compact-caption > :not(:first-child), .compact-player-row > .num { text-align: center; }
+.compact .compact-player-row { min-height: 55px; padding-block: 7px; background: var(--s1); border-color: var(--line); }
+.compact .compact-player-row:hover, .compact .compact-player-row:focus-visible { background: var(--s2); border-color: var(--team-accent); }
+.compact .compact-player-row > .num { font-size: 16px; white-space: nowrap; }
+.compact .compact-player-row .rank { justify-self: center; background: transparent; color: var(--tx3); font: 500 12px var(--font-body); }
+.compact .compact-player-row .rank[data-ranked=true] { color: var(--tx); background: var(--s3); border-radius: 5px; font: 700 14px var(--font-display); }
+.compact .player-identity small { font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
+.compact .player-identity strong { font-size: 15px; line-height: 1.2; }
+.compact .compact-lobby .team-heading .rule { background: var(--line); }
+@container desktop-content (width < 360px) {
+  .compact .compact-caption, .compact .compact-player-row { grid-template-columns: 30px minmax(0,1fr) 52px 48px 30px; gap: 3px; padding-inline: 5px; }
+  .compact .compact-player-row > .num { font-size: 13px; }
+  .compact .compact-player-row .rank { padding: 1px; font-size: 11px; }
+}
 .compact-player-row .best-uma-portrait, .compact-portrait-empty { width: 30px; height: 30px; border-radius: 50%; background: var(--s3); }
 .compact-stamina-strip { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; margin: 0; padding: 10px; border: 0; border-top: 1px solid var(--line); background: var(--s1); color: var(--tx2); font: 400 12px var(--font-body); text-align: left; cursor: pointer; }
 .compact-stamina-strip > span:first-child b { color: var(--acc); }
@@ -95,7 +118,7 @@
 @container desktop-content (width < 640px) { .settings-layout { grid-template-columns: minmax(0,1fr); }.settings-layout > nav { position: static; flex-direction: row; flex-wrap: wrap; }.setting-row { flex-wrap: wrap; }.setting-row > div:first-child { flex-basis: 100%; } }
 
 .rail-live-status { position: absolute; right: 7px; top: 5px; }
-.arena-card-name { min-height: 38px; }
+
 .rail-live-status i { display: block; width: 6px; height: 6px; border-radius: 50%; }
 .page-header:has(.live-tabs) { display: flex; flex-wrap: wrap; height: auto; min-height: var(--header-height); }
 .live-tabs { flex-shrink: 0; }
@@ -115,8 +138,17 @@
 .arena-uma-catalog small { text-align: right; }
 .uma-list-portrait { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--s3); }
 .arena-uma-catalog .uma-list-portrait img { width: 32px; height: 32px; }
-.uma-team-stats { position: sticky; top: 0; align-self: start; max-height: 100%; overflow-y: auto; min-height: 0; }
-.uma-team-stats section { margin-top: 12px; }
+.uma-team-stats { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
+.uma-team-stats > .data-heading { padding-bottom: 12px; border-bottom: 1px solid var(--line); margin: 0; }
+.uma-team-stats .uma-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.uma-team-stats .uma-title h2 { font-size: 23px; }
+.uma-team-stats .uma-title p { font-size: 12px; color: var(--tx3); }
+.uma-team-stats .quiet-table .table-text { font-size: 12px; text-align: right; color: var(--tx3); }
+.uma-team-stats .quiet-table tbody tr:last-child > * { border: 0; }
+.uma-team-stats section { flex: 1 0 auto; display: flex; flex-direction: column; }
+.uma-team-stats section table { flex: 1; }
+.uma-team-stats section h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 7px 10px; background: color-mix(in srgb, var(--team-accent) 9%, var(--s1)); border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
+.uma-team-stats h3 small { margin-left: auto; font-size: 12px; color: var(--tx2); font-weight: 500; }
 .uma-team-stats h3 { margin-bottom: 7px; }
 .uma-team-stats .quiet-table :is(th,td) { padding-block: 6px; }
 .arena-umas-layout.compact-umas { grid-template-columns: minmax(0,1fr); }

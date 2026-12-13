@@ -1323,7 +1323,8 @@ try {
     await kit.getByRole('heading').scrollIntoViewIfNeeded();
     await shot(page, 'stamina-kit-editor-' + width + 'x' + height);
     await build.getByRole('button', { name: 'Load ballpark Front build', exact: true }).click();
-    check(await build.getByRole('spinbutton', { name: 'Speed', exact: true }).inputValue() === '1600', 'Ballpark stats');
+    check(await build.getByRole('spinbutton', { name: 'Speed', exact: true }).inputValue() === '1500', 'Grandmasters ballpark Speed');
+    check(await build.getByRole('spinbutton', { name: 'Guts', exact: true }).inputValue() === '800', 'Grandmasters ballpark Guts');
     check(await build.getByRole('spinbutton', { name: 'Stamina', exact: true }).inputValue() === '1120', 'Ballpark keeps stamina');
     check((await umaTrigger.innerText()).includes('Ines Fujin'), 'Ballpark keeps the Uma');
     await build.getByRole('tab', { name: 'Build', exact: true }).click();
@@ -1403,8 +1404,8 @@ try {
     await page.getByRole('button', { name: 'Choose the course', exact: true }).click();
     await poolPicker.getByRole('searchbox').fill('Hanshin 3200');
     await poolPicker.getByRole('button', { name: 'Hanshin 3200 · Turf · Outer to Inner', exact: true }).click();
-    check(await page.getByRole('button', { name: 'Run 1 races', exact: true }).isEnabled(), 'Explicit choice enables the partial batch');
-    await page.getByRole('button', { name: 'Run 1 races', exact: true }).click();
+    check(await page.getByRole('button', { name: 'Run 1 race', exact: true }).isEnabled(), 'Explicit choice enables the partial batch');
+    await page.getByRole('button', { name: 'Run 1 race', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('.draft-race-table .draft-race-link').length === 1);
     const mappedInput = await page.evaluate(() => window.__SHOT_CONTROL__.calls.filter(c => c.command === 'stamina_check_races').at(-1).args.input.races[0]);
     check(mappedInput.map_id === 'hanshin-3200-turf-outer-to-inner' && mappedInput.ground_condition === 1 && mappedInput.weather === 1 && mappedInput.season === 1, 'Manual course uses the draft conditions');
@@ -1416,7 +1417,7 @@ try {
     await page.locator('.feed-status b').filter({ hasText: 'CAS7R1' }).waitFor();
     await page.evaluate(async message => { await window.__SHOT_CONTROL__.emit('feed-message', message); }, unknownMessage);
     await page.getByRole('group', { name: 'Course mode', exact: true }).getByRole('button', { name: 'Draft', exact: true }).click();
-    check(await page.getByRole('button', { name: 'Run 1 races', exact: true }).isEnabled(), 'Course choice persists for the same match');
+    check(await page.getByRole('button', { name: 'Run 1 race', exact: true }).isEnabled(), 'Course choice persists for the same match');
     await page.evaluate(async message => { message.roomCode = 'XYZ789'; message.event.matchId = 'XYZ789'; message.event.version = 1003; await window.__SHOT_CONTROL__.emit('feed-message', message); }, unknownMessage);
     await page.getByText('Unknown course', { exact: true }).waitFor();
     check(await page.getByRole('button', { name: 'Run 0 races', exact: true }).isDisabled(), 'Course choice never leaks to another match');
@@ -1439,7 +1440,13 @@ try {
     await shot(page, 'stamina-race-detail-' + width + 'x' + height);
     await page.getByRole('group', { name: 'Run details view' }).getByRole('button', { name: 'Summary', exact: true }).click();
     check(!(await page.locator('.heal-contributions').innerText()).includes('fires'), 'Draft full activation uses the plain amount');
+    const changeDraftInput = async () => {
+      await build.getByRole('tab', { name: 'Race', exact: true }).click();
+      await build.getByRole('checkbox', { name: 'Rushed', exact: true }).click();
+      await build.getByRole('tab', { name: 'Build', exact: true }).click();
+    };
     for (const [rate, state, text] of [[0.5, 'partial', 'fires in 50% of races'], [0, 'never', 'Never fires in this race'], [1, 'full', 'Replay Recovery']]) {
+      await changeDraftInput();
       await page.evaluate(rate => { window.__SHOT_CONTROL__.healRate = rate; }, rate);
       await page.getByRole('button', { name: /^Run (check|\d+ races)$/ }).click();
       await page.waitForFunction(() => document.querySelectorAll('.draft-race-table .draft-race-link').length === 7);
@@ -1451,7 +1458,12 @@ try {
     }
     await page.getByRole('button', { name: '← Back to draft races', exact: true }).click();
     await page.evaluate(async () => { const c = window.__SHOT_CONTROL__, message = c.draftMessage(false, 1004); message.event.state.team1.pickedMaps[0].conditions.ground = 'Heavy'; await c.emit('feed-message', message); });
-    await page.getByText('Draft changed since this run', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Run 1 race', exact: true }).waitFor();
+    check(await page.locator('.draft-race-link').count() === 6, 'Only the changed course loses its result');
+    await page.getByRole('button', { name: 'Run 1 race', exact: true }).click();
+    await page.getByRole('button', { name: 'Up to date', exact: true }).waitFor();
+    check(await page.evaluate(() => window.__SHOT_CONTROL__.calls.filter(c => c.command === 'stamina_check_races').at(-1).args.input.races.length) === 1, 'Only the changed course runs');
+    await changeDraftInput();
     await page.evaluate(() => { window.__SHOT_CONTROL__.slow = true; });
     await page.getByRole('button', { name: /^Run (check|\d+ races)$/ }).click();
     await page.waitForFunction(() => document.querySelectorAll('.draft-race-table .draft-race-link').length === 2);
@@ -1462,6 +1474,7 @@ try {
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await page.getByRole('button', { name: /^Run (check|\d+ races)$/ }).waitFor({ state: 'visible' });
     check(await page.locator('.draft-race-table .draft-race-link').count() === 2, 'Cancel keeps finished races');
+    check(await page.getByRole('button', { name: 'Run 5 races', exact: true }).isEnabled(), 'Resume skips finished races');
     await shot(page, `stamina-draft-cancelled-${width}x${height}`);
     await page.getByRole('group', { name: 'Course mode', exact: true }).getByRole('button', { name: 'Any course', exact: true }).click();
     check((await page.getByRole('button', { name: 'Race', exact: true }).innerText()).includes('Hanshin 3200'), 'Draft never overwrites any-course race');
@@ -1484,7 +1497,7 @@ try {
   await compactUma.getByRole('group', { name: 'Course mode' }).getByRole('button', { name: 'Draft', exact: true }).click();
   await compactUma.locator('.stamina-uma-trigger').click();
   await compactUma.getByRole('button', { name: 'Matikanetannhauser [Clippety-Tippety-Clop]' }).click();
-  await compactUma.getByRole('button', { name: 'Run 1 races', exact: true }).click();
+  await compactUma.getByRole('button', { name: 'Run 1 race', exact: true }).click();
   await compactUma.waitForFunction(() => document.querySelectorAll('.draft-race-table .draft-race-link').length === 1);
   check(await compactUma.evaluate(() => window.__SHOT_CONTROL__.calls.filter(c => c.command === 'stamina_check_races').at(-1).args.input.build.skills.some(s => s.id === 100621)), 'Draft IPC includes the selected Uma’s unique');
   await nav(compactUma, 'Draft');
@@ -1603,7 +1616,7 @@ try {
   await compact.locator('.sidebar').getByRole('button', { name: 'Stamina', exact: true }).click();
   await compact.evaluate(async () => { const c = window.__SHOT_CONTROL__; await c.emit('feed-message', c.draftMessage(true)); });
   await compact.getByRole('group', { name: 'Course mode' }).getByRole('button', { name: 'Draft', exact: true }).click();
-  await compact.getByRole('button', { name: /^Run \d+ races$/ }).click();
+  await compact.getByRole('button', { name: 'Run 1 race', exact: true }).click();
   await compact.waitForFunction(() => document.querySelectorAll('.draft-race-table .draft-race-link').length === 1);
   await nav(compact, 'Draft');
   await compact.getByRole('button', { name: 'Compact', exact: true }).click();
@@ -1613,7 +1626,7 @@ try {
   await compact.getByRole('button', { name: 'Open stamina for draft races' }).click();
   await compact.evaluate(async () => { const c = window.__SHOT_CONTROL__; await c.emit('feed-message', c.draftMessage(false, 1002)); });
   await compact.getByText('7 of 7 races known', { exact: true }).waitFor();
-  await compact.getByRole('button', { name: 'Run 7 races', exact: true }).click();
+  await compact.getByRole('button', { name: 'Run 6 races', exact: true }).click();
   await compact.waitForFunction(() => document.querySelectorAll('.draft-race-table .draft-race-link').length === 7);
   const runCalls = await compact.evaluate(() => window.__SHOT_CONTROL__.calls.filter(c => c.command === 'stamina_check_races').length);
   await nav(compact, 'Draft');
