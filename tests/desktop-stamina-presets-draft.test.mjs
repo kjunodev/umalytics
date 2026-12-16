@@ -196,6 +196,18 @@ test('draft reuses completed checks across late picks, moves and cancellation, w
   assert.equal(unknown.results[0], undefined);
 });
 
+test('skipped draft races are never queued and keep their finished results', () => {
+  const slots = draft.draftRaces(draftSnapshotFixture(), catalog);
+  const input = types.defaultStaminaInput;
+  const skip = new Set([slots[1].raw, slots[4].raw]);
+  assert.deepEqual(plain(draft.draftBatch(slots, 'ABC123', input, undefined, skip).pending), [0, 2, 3, 5, 6]);
+  const previous = { matchCode: 'ABC123', slots, input, results: slots.map((_, index) => index === 1 ? { index } : undefined) };
+  const plan = draft.draftBatch(slots, 'ABC123', input, previous, skip);
+  assert.equal(plan.results[1], previous.results[1]);
+  assert.deepEqual(plain(plan.pending), [0, 2, 3, 5, 6]);
+  assert.deepEqual(plain(draft.draftBatch(slots, 'ABC123', input, previous).pending), [0, 2, 3, 4, 5, 6]);
+});
+
 test('unknown course diagnostics preserve exact drafter details and include only requested metadata', () => {
   const slot = { raw: 'Unknown track · 2000 · Turf · Firm', choiceKey: 'id:unknown', reason: 'No exact course in the drafter pool', label: 'Unknown course', secret: 'excluded' };
   assert.equal(draft.unknownCourseDiagnostics('ABC123', 3, slot, '0.1.0', '2026-11-04'), [

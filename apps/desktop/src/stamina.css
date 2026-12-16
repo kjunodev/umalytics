@@ -235,6 +235,10 @@
 .stamina-layout .race-pass .race-outcome { color: var(--good); }
 .stamina-layout .race-short .race-outcome { color: var(--bad); }
 .race-unknown .race-number { color: var(--gold); }
+.race-include { display: flex; align-items: center; gap: 6px; flex: none; cursor: pointer; }
+.race-include input { width: 15px; height: 15px; margin: 0; accent-color: var(--acc); cursor: pointer; }
+.race-include input:disabled { cursor: default; }
+.stamina-layout .draft-race-table .race-skipped :is(.race-number, .draft-race-name) { opacity: .45; }
 .margin-bar { display: block; position: relative; width: 100%; height: 4px; margin-top: 3px; border-radius: 4px; background: var(--s3); }
 .margin-bar i { position: absolute; left: 50%; height: 100%; border-radius: inherit; background: currentColor; }
 .margin-bar.negative i { left: auto; right: 50%; }

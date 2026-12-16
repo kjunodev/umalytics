@@ -88,7 +88,14 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
     const { results } = draftBatch(races, draft?.matchCode, storedDraftRun.input, storedDraftRun);
     return { ...storedDraftRun, fingerprint, slots: races, results };
   }, [storedDraftRun, draft?.matchCode, fingerprint, races, running]);
-  const batchPlan = draftBatch(races, draft?.matchCode, engineInput, draftRun);
+  // Races left out of the check, by the drafter's race details, for the current match only.
+  const [skips, setSkips] = useState<{ code?: string; raws: string[] }>({ raws: [] });
+  const skipped = useMemo(() => new Set(skips.code === draft?.matchCode ? skips.raws : []), [skips, draft?.matchCode]);
+  const toggleSkip = (raw: string) => setSkips(previous => {
+    const raws = previous.code === draft?.matchCode ? previous.raws : [];
+    return { code: draft?.matchCode, raws: raws.includes(raw) ? raws.filter(r => r !== raw) : [...raws, raw] };
+  });
+  const batchPlan = draftBatch(races, draft?.matchCode, engineInput, draftRun, skipped);
   useEffect(() => { onDraftRunChange?.(draftRun); }, [draftRun, onDraftRunChange]);
   useEffect(() => { if (openDraft) { setMode('draft'); setDetail(undefined); setPopover(undefined); } }, [openDraft]);
 
@@ -224,7 +231,8 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
   const aptitude = (group: 'distance' | 'style' | 'ground', i: number, label: string) => <Picker key={label} label={label} value={input.build[group][i]!} options={grades} onChange={value => { const values = [...input.build[group]]; values[i] = value; patchBuild({ [group]: values }); }}/>;
   const stageLabel = progress?.stage === 'done' ? (progress.percent === 100 ? 'Done' : 'Race finished') : progress?.stage === 'refining' ? 'Refining thresholds' : 'Mapping the curve';
   const shownRaces = draftRun?.slots ?? races;
-  const finished = (draftRun?.results ?? []).filter((r): r is StaminaResult => !!r);
+  const finished = (draftRun?.results ?? []).filter((r, i): r is StaminaResult => !!r && !skipped.has(shownRaces[i]?.raw ?? ''));
+  const included = shownRaces.filter(slot => !skipped.has(slot.raw)).length;
   const short = finished.filter(r => !passes(r));
   const worst = short.reduce<StaminaResult | undefined>((current, race) =>
     !current || (race.thresholds.joint ?? Infinity) > (current.thresholds.joint ?? Infinity) ? race : current, undefined);
@@ -284,25 +292,25 @@ export function Stamina({ draft, openDraft = 0, view, onViewChange, onDraftRunCh
         </> : <>
           <div className="draft-summary">
             <h2>{assessment && finished.length ? short.length ? `Short on ${short.length} of ${finished.length} races · worst ${raceName(worst!.course)}` : `Enough for all ${finished.length} checked races` : 'Draft races'}</h2>
-            <p className="muted">{finished.length} of 7 checked · {draftRun?.input.target ?? input.target}% target</p>
+            <p className="muted">{finished.length} of {skipped.size ? `${included} included` : 7} checked · {draftRun?.input.target ?? input.target}% target</p>
           </div>
           <div className="draft-race-table">
             <table className={assessment ? 'assessment-ledger' : 'requirement-ledger'} aria-label="Draft race results">
               <colgroup><col/><col className="ledger-value"/>{assessment && <><col className="ledger-value"/><col className="ledger-margin"/></>}</colgroup>
               <thead><tr><th scope="col">Race</th><th scope="col">Need</th>{assessment && <><th scope="col">You</th><th scope="col">Margin</th></>}</tr></thead>
               <tbody>{Array.from({ length: 7 }, (_, i) => {
-                const slot = shownRaces[i], data = draftRun?.results[i];
-                const state = data && assessment ? passes(data) ? 'race-pass' : 'race-short' : slot?.reason ? 'race-unknown' : '';
+                const slot = shownRaces[i], skip = !!slot && skipped.has(slot.raw), data = skip ? undefined : draftRun?.results[i];
+                const state = skip ? 'race-skipped' : data && assessment ? passes(data) ? 'race-pass' : 'race-short' : slot?.reason ? 'race-unknown' : '';
                 const margin = data ? staminaMargin(data) : null;
-                const pending = slot?.reason ? 'Can’t run' : running && i === batchSlots.current?.[progress?.race_index ?? 0] ? 'Running…' : slot?.race ? 'Queued' : 'Waiting';
+                const pending = slot?.reason ? 'Can’t run' : skip ? 'Skipped' : running && i === batchSlots.current?.[progress?.race_index ?? 0] ? 'Running…' : slot?.race ? 'Queued' : 'Waiting';
                 return <tr className={state} key={i}>
                   <th scope="row">
                     <div className="ledger-race">
-                      <span className="race-number">{i + 1}</span>
+                      {slot?.race ? <label className="race-include" title={skip ? 'Include this race in the check' : 'Skip this race'}><input type="checkbox" aria-label={`Include race ${i + 1}`} checked={!skip} disabled={running} onChange={() => toggleSkip(slot.raw)}/><span className="race-number">{i + 1}</span></label> : <span className="race-number">{i + 1}</span>}
                       <span className="draft-race-name">{data ?
                         <button type="button" className="draft-race-link" onClick={() => setDetail(data)} aria-label={`Race ${i + 1}: ${slot?.label}`}>{slot?.label}</button>
                         : <strong>{slot?.label ?? 'Awaiting draft race'}</strong>}
-                        <small>{slot?.reason ?? (slot?.race ? `${!data && running ? `${pending} · ` : ''}${groundNames[slot.race.ground_condition - 1]} · ${weatherNames[slot.race.weather - 1]} · ${seasonNames[slot.race.season - 1]}` : pending)}</small>
+                        <small>{slot?.reason ?? (slot?.race ? `${skip || (!data && running) ? `${pending} · ` : ''}${groundNames[slot.race.ground_condition - 1]} · ${weatherNames[slot.race.weather - 1]} · ${seasonNames[slot.race.season - 1]}` : pending)}</small>
                         {slot?.reason && <small>{slot.raw}</small>}
                       </span>
                     </div>

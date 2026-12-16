@@ -53,7 +53,8 @@ export function draftInputKey({ request_id: _request, race: _singleCourse, ...ba
 
 // A late pick can move the tiebreaker. Match the resolved course and conditions,
 // never the slot number, and only carry completed results across batches.
-export function draftBatch(slots: DraftRace[], matchCode: string | undefined, input: StaminaInput, previous?: DraftRun) {
+// Skipped races keep any finished result but are never queued.
+export function draftBatch(slots: DraftRace[], matchCode: string | undefined, input: StaminaInput, previous?: DraftRun, skipped: ReadonlySet<string> = new Set()) {
   const completed = new Map<string, StaminaResult>();
   if (previous && previous.matchCode === matchCode && draftInputKey(previous.input) === draftInputKey(input)) {
     previous.slots.forEach(({ race }, index) => {
@@ -62,7 +63,7 @@ export function draftBatch(slots: DraftRace[], matchCode: string | undefined, in
     });
   }
   const results = slots.map(({ race }) => race && completed.get(canonicalJson(race)));
-  const pending = slots.flatMap(({ race }, index) => race && !results[index] ? [index] : []);
+  const pending = slots.flatMap(({ race, raw }, index) => race && !results[index] && !skipped.has(raw) ? [index] : []);
   return { results, pending };
 }
 

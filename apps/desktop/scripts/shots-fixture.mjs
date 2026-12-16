@@ -175,7 +175,7 @@ export function apiResponse(url, scene) {
       const i = start + offset;
       return { matchId: i === 0 ? 'ABC123' : `PD${String(i).padStart(4, '0')}`, verificationState: 'confirmed', isWinner: i % 2 === 0, pointsScored: i % 15,
         reportedAt: `2026-11-${String(7 - i % 7).padStart(2, '0')}T12:00:00Z`, mode: 'ranked', selectedUmaId: scene === 'profile-worst' ? longUmaIds[i % longUmaIds.length] : String(100101 + i % 8 * 100),
-        podiumPlacements: 2, isMvp: i % 3 === 0, eloDelta: i % 2 === 0 ? 12 : -8, eloPlacement: false };
+        podiumPlacements: 2, isMvp: i % 3 === 0, eloDelta: i >= 6 && i < 9 ? null : i % 2 === 0 ? 12 : -8, eloPlacement: i >= 6 && i < 9 };
     }) };
   }
   const season3Code = parsed.pathname.match(/^\/api\/matches\/([A-Z0-9]{6})$/)?.[1];
