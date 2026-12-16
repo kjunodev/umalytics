@@ -889,6 +889,7 @@ try {
     await page.mouse.move(992, 8);
     await page.getByRole('tab', { name: /^Matches/ }).click();
     await page.locator('.drawer-history .recent-match-code').first().waitFor();
+    check(await page.locator('.drawer-placement').count() > 0 && await page.locator('.drawer-placement').evaluateAll(els => els.every(el => el.getClientRects().length === 1 && el.scrollWidth <= el.parentElement.clientWidth)), 'Placement fits on one line in the rating column');
     await shot(page, 'drawer-five-badges-1000x700');
     await page.keyboard.press('Escape');
     await tooltipOnTop(page.locator('.sidebar .nav-item').first(), '.rail-tooltip', 'Rail tooltip paints above the workspace');
@@ -1475,6 +1476,12 @@ try {
     await page.getByRole('button', { name: /^Run (check|\d+ races)$/ }).waitFor({ state: 'visible' });
     check(await page.locator('.draft-race-table .draft-race-link').count() === 2, 'Cancel keeps finished races');
     check(await page.getByRole('button', { name: 'Run 5 races', exact: true }).isEnabled(), 'Resume skips finished races');
+    await page.getByRole('checkbox', { name: 'Include race 3', exact: true }).uncheck();
+    check(await page.getByRole('button', { name: 'Run 4 races', exact: true }).isEnabled(), 'A skipped race leaves the batch');
+    check((await page.locator('.draft-race-table tbody tr').nth(2).innerText()).includes('Skipped'), 'Skipped race is labelled');
+    await shot(page, `stamina-draft-skipped-${width}x${height}`);
+    await page.getByRole('checkbox', { name: 'Include race 3', exact: true }).check();
+    check(await page.getByRole('button', { name: 'Run 5 races', exact: true }).isEnabled(), 'Including the race queues it again');
     await shot(page, `stamina-draft-cancelled-${width}x${height}`);
     await page.getByRole('group', { name: 'Course mode', exact: true }).getByRole('button', { name: 'Any course', exact: true }).click();
     check((await page.getByRole('button', { name: 'Race', exact: true }).innerText()).includes('Hanshin 3200'), 'Draft never overwrites any-course race');

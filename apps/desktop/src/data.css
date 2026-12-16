@@ -235,6 +235,7 @@
 .drawer-match-portrait { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; background: var(--s3); overflow: hidden; font-size: 9px; }
 .drawer-match-portrait img { width: 100%; height: 100%; object-fit: cover; }
 .drawer-mvp { color: var(--gold); }
+.drawer-placement { font: 500 11px/1.4 var(--font-body); white-space: nowrap; color: var(--tx3); }
 .profile-drawer-footer { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 50px; padding: 9px 18px; border-top: 1px solid var(--line); background: var(--s1); color: var(--tx3); font-size: 12px; }
 .profile-drawer-footer-note { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .profile-drawer-footer button { min-height: 28px; padding: 0 10px; font-size: 12px; }
